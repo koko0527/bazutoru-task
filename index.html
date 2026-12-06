@@ -172,6 +172,20 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
 .empty{border:1px dashed var(--line-strong);border-radius:12px;padding:28px 16px;text-align:center;color:var(--fg-2);font-size:13.5px;background:var(--surface)}
 .empty b{display:block;color:var(--fg);font-size:15px;margin-bottom:4px}
 
+
+/* 横スクロールのボード（12/6木下「やっぱり横スクロールにしよう」）：グループ＝列。列の中は2行のカード */
+.boardx{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(320px,360px);gap:14px;overflow-x:auto;align-items:start;padding:2px 2px 14px;overscroll-behavior-x:contain;scrollbar-width:thin}
+.boardx .grp{margin:0;background:rgba(255,255,255,.55);border:1px solid var(--line);border-radius:14px;padding:10px 10px 10px;backdrop-filter:blur(6px)}
+:root[data-theme="dark"] .boardx .grp{background:rgba(22,26,33,.7)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .boardx .grp{background:rgba(22,26,33,.7)}}
+.boardx .grp-h{position:sticky;top:0}
+.boardx .grp.crit{border-color:color-mix(in srgb,var(--crit) 45%,var(--line))}
+.boardx .row{grid-template-columns:24px minmax(0,1fr)!important}
+.boardx .row .rc{display:none!important}
+.boardx .l2 .owner,.boardx .l2 .due{display:inline!important}
+.boardx .title{white-space:normal;overflow:visible}
+.boardx .l2 .next{flex-basis:100%;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+
 /* CR table */
 .crwrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
 .crtbl{width:100%;border-collapse:collapse;font-size:13px;min-width:640px}
@@ -452,7 +466,7 @@ function rowHTML(t,opt){
   </div>`;
 }
 function groupHTML(h,g,opt,cls,dotCls){
-  return `<section class="grp"><div class="grp-h ${cls||''} ${dotCls||''}">${dotCls?'<span class="dot"></span>':''}${h}<span class="n">${g.length}</span></div><div class="tbl">${g.map(t=>rowHTML(t,opt)).join('')}</div></section>`;
+  return `<section class="grp ${cls||''}"><div class="grp-h ${cls||''} ${dotCls||''}">${dotCls?'<span class="dot"></span>':''}${h}<span class="n">${g.length}</span></div><div class="tbl">${g.map(t=>rowHTML(t,opt)).join('')}</div></section>`;
 }
 function render(){
   $('today').textContent=`今日 ${fmtDue(todayStr())}`;
@@ -497,9 +511,11 @@ function render(){
       const other=rest.filter(t=>!STATUS[t.status]||t.status==='done'); if(other.length)html+=groupHTML('その他',other,{});
     }
   }
-  // 30秒ごとの再描画で変化がなければ描き直さない（スクロール位置を保つ）
-  const sy=window.scrollY;
-  if(list.dataset.html!==html){list.innerHTML=html; list.dataset.html=html; if(window.scrollY!==sy)window.scrollTo(0,sy);}
+  if(html.startsWith('<section'))html=`<div class="boardx">${html}</div>`;
+  // 30秒ごとの再描画で変化がなければ描き直さない。描き直すときは縦・横のスクロール位置を引き継ぐ
+  const ob=list.querySelector('.boardx'); const sx=ob?ob.scrollLeft:0, sy=window.scrollY;
+  if(list.dataset.html!==html){list.innerHTML=html; list.dataset.html=html;
+    const nb=list.querySelector('.boardx'); if(nb&&sx)nb.scrollLeft=sx; if(window.scrollY!==sy)window.scrollTo(0,sy);}
   $('doneList').innerHTML=done.map(t=>rowHTML(t,{})).join('');
   $('doneSum').textContent=`完了 ${done.length}件`;
   $('doneWrap').hidden=view==='cr'||(done.length===0&&!dq);
