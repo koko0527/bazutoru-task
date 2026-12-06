@@ -274,8 +274,8 @@ details.done .row .title{text-decoration:line-through;text-decoration-color:var(
 
     <div class="bar">
       <div class="seg" id="views" role="tablist" aria-label="表示">
-        <button type="button" data-view="status">状態別</button>
         <button type="button" data-view="dept">部門別</button>
+        <button type="button" data-view="status">状態別</button>
         <button type="button" data-view="cr">🎬 CR一覧</button>
       </div>
       <select id="f-status" aria-label="ステータスで絞る">
@@ -357,7 +357,8 @@ let db=null, canWrite=null;
 let tasks=[];
 let loaded=false;
 let tab='all', fStatus='', fOwner='', fTile='';
-let view='status'; try{const v=localStorage.getItem('bt_view');if(v)view=v;else if(localStorage.getItem('bt_cr')==='1')view='cr';}catch(e){}
+// 既定は部門別（部門＝列を横スクロール・12/6木下）。保存キーを変えて全員を部門別から始める
+let view='dept'; try{const v=localStorage.getItem('bt_view2');if(v)view=v;}catch(e){}
 let editing=null;
 let delArmed=false;
 
@@ -385,7 +386,7 @@ function cmp(a,b){
 // ---- hash / tab
 function readHash(){const h=(location.hash||'').replace('#','');if(DEPT_BY[h])tab=h;else{try{const s=localStorage.getItem('bt_tab');if(s&&DEPT_BY[s])tab=s;}catch(e){}}}
 function setTab(id){tab=id;try{localStorage.setItem('bt_tab',id);}catch(e){}render();}
-function setView(v){view=v;try{localStorage.setItem('bt_view',v);}catch(e){}render();}
+function setView(v){view=v;try{localStorage.setItem('bt_view2',v);}catch(e){}render();}
 
 // ---- render
 function visibleTasks(){
@@ -496,17 +497,13 @@ function render(){
     const anyFilter=fStatus||fOwner||fTile;
     html=`<div class="empty"><b>${anyFilter?'この条件のタスクはありません':'未完のタスクはありません'}</b>${anyFilter?'絞り込みを解除するか、別の部門を見てください。':'上の入力欄にタイトルを入れて「追加」すると、ここに並びます。'}</div>`;
   }else{
-    const over=open.filter(isOverdue), rest=open.filter(t=>!isOverdue(t));
-    if(over.length)html+=groupHTML('期限切れ',over,{},'crit');
     if(view==='dept'){
-      DEPTS.slice(1).forEach(d=>{const g=rest.filter(t=>deptOf(t)===d.id);if(!g.length)return;
-        if(d.id==='marketing'){
-          // マーケは区分（CR／LP／その他）で分ける
-          [['CR',t=>/^(CR|YouTube)/i.test(t.category||'')],['LP',t=>/^LP/i.test(t.category||'')],['その他',t=>!/^(CR|YouTube|LP)/i.test(t.category||'')]]
-            .forEach(([h,f])=>{const x=g.filter(f);if(x.length)html+=groupHTML('マーケ・'+h,x,{groupBy:'dept'},'','dp-marketing');});
-        }else html+=groupHTML(d.long||d.label,g,{groupBy:'dept'},'','dp-'+d.id);
-      });
+      // 部門＝1列。期限切れは各部門の列の一番上に（cmp で先頭に来る・赤字）
+      DEPTS.slice(1).forEach(d=>{const g=open.filter(t=>deptOf(t)===d.id);if(!g.length)return;
+        html+=groupHTML(d.long||d.label,g,{groupBy:'dept'},'','dp-'+d.id);});
     }else{
+      const over=open.filter(isOverdue), rest=open.filter(t=>!isOverdue(t));
+      if(over.length)html+=groupHTML('期限切れ',over,{},'crit');
       [['doing','進行中'],['todo','未着手'],['waiting','依頼中・待ち']].forEach(([s,h])=>{const g=rest.filter(t=>t.status===s);if(g.length)html+=groupHTML(h,g,{groupBy:'status'});});
       const other=rest.filter(t=>!STATUS[t.status]||t.status==='done'); if(other.length)html+=groupHTML('その他',other,{});
     }
