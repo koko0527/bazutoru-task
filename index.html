@@ -49,8 +49,8 @@ button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
-.app{max-width:1180px;margin:0 auto}
-@media (min-width:960px){.app{display:grid;grid-template-columns:200px minmax(0,1fr);gap:28px;align-items:start}}
+.app{max-width:none;margin:0}
+@media (min-width:960px){body{padding-left:28px;padding-right:28px}.app{display:grid;grid-template-columns:210px minmax(0,1fr);gap:28px;align-items:start}}
 
 /* header */
 .hdr{display:flex;align-items:center;gap:12px;padding:18px 0 12px;flex-wrap:wrap}
@@ -512,7 +512,7 @@ function render(){
 
 
 // ---- hero：今週（月曜〜）の完了数と、S（今週必達）の進み具合。標語は日替わり
-const MOTTOS=['月商1,000万へ、今日の1本を前に進める。','止まっているタスクを1つ動かせば、チームが1つ速くなる。','完璧より先に出す。出してから磨く。','期限切れゼロの1日をつくる。','S を片付けた日は、強い。','待ちのタスクは、今日こちらから声をかける。','小さく出して、数字で決める。'];
+const MOTTOS=['月商4,000万へ、今日の1本を前に進める。','止まっているタスクを1つ動かせば、チームが1つ速くなる。','完璧より先に出す。出してから磨く。','月商4,000万は、今日の積み上げの先にある。','期限切れゼロの1日をつくる。','S を片付けた日は、強い。','待ちのタスクは、今日こちらから声をかける。','小さく出して、数字で決める。'];
 function weekStart(){const d=new Date();const w=(d.getDay()+6)%7;d.setDate(d.getDate()-w);d.setHours(0,0,0,0);return d.getTime();}
 function renderHero(){
   const ws=weekStart();
