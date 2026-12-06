@@ -186,6 +186,9 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
 .boardx .title{white-space:normal;overflow:visible}
 .boardx .l2 .next{flex-basis:100%;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 
+.padd{margin-left:auto;border:1px solid var(--line-strong);background:var(--surface);border-radius:6px;width:24px;height:24px;line-height:1;padding:0;color:var(--fg-2)}
+.padd:hover{color:var(--accent);border-color:var(--accent)}
+.grp-h .n+.padd{margin-left:auto}
 /* CR table */
 .crwrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
 .crtbl{width:100%;border-collapse:collapse;font-size:13px;min-width:640px}
@@ -267,6 +270,7 @@ details.done .row .title{text-decoration:line-through;text-decoration-color:var(
     <div class="sum" id="tiles"></div>
 
     <form class="quick" id="quick" autocomplete="off">
+      <input id="q-proj" list="projs" placeholder="プロジェクト名" aria-label="プロジェクト名" hidden style="flex:0 0 200px;min-width:0;border:1px solid var(--line-strong);background:var(--surface);border-radius:10px;padding:10px 12px">
       <input id="q-title" placeholder="タスクを追加（タイトルだけでOK）" aria-label="タスク名">
       <select id="q-dept" aria-label="部門"></select>
       <button type="submit" id="q-add">追加</button>
@@ -275,6 +279,7 @@ details.done .row .title{text-decoration:line-through;text-decoration-color:var(
     <div class="bar">
       <div class="seg" id="views" role="tablist" aria-label="表示">
         <button type="button" data-view="dept">部門別</button>
+        <button type="button" data-view="project">📁 プロジェクト</button>
         <button type="button" data-view="status">状態別</button>
         <button type="button" data-view="cr">🎬 CR一覧</button>
       </div>
@@ -321,6 +326,7 @@ details.done .row .title{text-decoration:line-through;text-decoration-color:var(
       <div class="f"><label for="e-owner">担当・依頼先（待ちなら誰待ちか）</label><input id="e-owner" list="owners" placeholder="例：西原さん"><datalist id="owners"></datalist></div>
       <div class="f"><label for="e-shoot">撮影日（CRなど）</label><input id="e-shoot" type="date"></div>
     </div>
+    <div class="f"><label for="e-proj">プロジェクト（同じ名前のタスクが1つの箱にまとまる）</label><input id="e-proj" list="projs" placeholder="例：1月 新春採用セミナー"><datalist id="projs"></datalist></div>
     <div class="f"><label for="e-next">次の一手（1行）</label><input id="e-next" placeholder="例：切り抜き箇所を指定して西原さんへ送る"></div>
     <div class="f"><label for="e-memo">メモ</label><textarea id="e-memo"></textarea></div>
     <div class="f"><label for="e-links">関連URL（1行に1つ。「名前 URL」の形でもOK）</label><textarea id="e-links" rows="3" placeholder="例：素材フォルダ https://drive.google.com/...&#10;https://docs.google.com/..."></textarea><div class="linklist" id="e-linklist"></div></div>
@@ -423,6 +429,7 @@ function renderOwnerFilter(){
   const sel=$('f-owner');const cur=fOwner;
   sel.innerHTML='<option value="">担当：すべて</option>'+owners.map(o=>`<option value="${esc(o)}"${o===cur?' selected':''}>${esc(o)}</option>`).join('');
   $('owners').innerHTML=ownerList().map(o=>`<option value="${esc(o)}">`).join('');
+  $('projs').innerHTML=[...new Set(tasks.map(t=>t.project).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ja')).map(o=>`<option value="${esc(o)}">`).join('');
 }
 function parseLinks(txt){
   return String(txt||'').split(/\n+/).map(l=>l.trim()).filter(Boolean).map(l=>{
@@ -456,6 +463,7 @@ function rowHTML(t,opt){
       <div class="l2">
         ${showSt?`<span class="st ${t.status}">${STATUS[t.status]||t.status}</span>`:''}
         ${showDept?`<span class="tag">${d.label}${t.category?' · '+esc(t.category):''}</span>`:(t.category?`<span class="tag">${esc(t.category)}</span>`:'')}
+        ${t.project&&opt.groupBy!=='project'?`<span class="tag">📁 ${esc(t.project)}</span>`:''}
         ${t.shootDate?`<span class="shoot">🎬 撮影 ${fmtDue(t.shootDate)}</span>`:''}
         ${ls.length?`<span>🔗 ${ls.length}</span>`:''}
         ${ownerHTML(t)}${dueHTML(t)}
@@ -497,7 +505,15 @@ function render(){
     const anyFilter=fStatus||fOwner||fTile;
     html=`<div class="empty"><b>${anyFilter?'この条件のタスクはありません':'未完のタスクはありません'}</b>${anyFilter?'絞り込みを解除するか、別の部門を見てください。':'上の入力欄にタイトルを入れて「追加」すると、ここに並びます。'}</div>`;
   }else{
-    if(view==='dept'){
+    if(view==='project'){
+      // ★2026-12-06 木下「プロジェクトごとにタスクの箱を作れるといい」：プロジェクト＝1列。見出しに完了数/全体
+      const names=[...new Set(open.map(t=>t.project).filter(Boolean))];
+      const firstDue=n=>open.filter(t=>t.project===n).map(t=>t.due||'9999').sort()[0];
+      names.sort((a,b)=>firstDue(a)<firstDue(b)?-1:firstDue(a)>firstDue(b)?1:a.localeCompare(b,'ja'));
+      names.forEach(n=>{const g=open.filter(t=>t.project===n);const all=tasks.filter(t=>t.project===n);const dn=all.length-all.filter(isOpen).length;
+        html+=groupHTML(`📁 ${esc(n)}<span class="n">完了 ${dn}/${all.length}</span><button type="button" class="padd" data-padd="${esc(n)}">＋</button>`,g,{groupBy:'project'});});
+      if(!names.length)html=`<div class="empty"><b>プロジェクトはまだありません</b>上の「プロジェクト名」と「タスク」を入れて追加すると、プロジェクトの箱ができます。タスクを開いて「プロジェクト」欄に名前を入れても入れられます。</div>`;
+    }else if(view==='dept'){
       // 部門＝1列。期限切れは各部門の列の一番上に（cmp で先頭に来る・赤字）
       DEPTS.slice(1).forEach(d=>{const g=open.filter(t=>deptOf(t)===d.id);if(!g.length)return;
         html+=groupHTML(d.long||d.label,g,{groupBy:'dept'},'','dp-'+d.id);});
@@ -518,6 +534,7 @@ function render(){
   $('doneWrap').hidden=view==='cr'||(done.length===0&&!dq);
   $('cnt').textContent=`未完 ${open.length}件`;
   $('f-reset').hidden=!(fStatus||fOwner||fTile);
+  $('q-proj').hidden=view!=='project';
   const qd=$('q-dept'); if(tab!=='all'&&qd.value!==tab)qd.value=tab;
   $('q-add').disabled=canWrite===false; $('q-title').disabled=canWrite===false;
   if(canWrite===false){$('q-title').placeholder='閲覧のみ（編集権限がありません）';}
@@ -542,7 +559,7 @@ function toast(msg,err){let el=document.querySelector('.toast');if(!el){el=docum
 
 // ---- db
 function nowISO(){return new Date().toISOString();}
-function newTask(title,dept){const n=nowISO();return {title,dept,category:'',priority:'',due:'',shootDate:'',status:'todo',owner:'',next:'',memo:'',links:'',createdAt:n,updatedAt:n,doneAt:null};}
+function newTask(title,dept,project){const n=nowISO();return {title,dept,category:'',priority:'',due:'',shootDate:'',project:project||'',status:'todo',owner:'',next:'',memo:'',links:'',createdAt:n,updatedAt:n,doneAt:null};}
 async function guard(p,okMsg){
   try{await p; if(okMsg)toast(okMsg); return true;}
   catch(e){const code=e&&e.code;
@@ -550,9 +567,9 @@ async function guard(p,okMsg){
     else toast('保存できませんでした。もう一度お試しください',true);
     console.error(e);return false;}
 }
-async function addTask(title,dept){
+async function addTask(title,dept,project){
   if(!db){toast('データベースに接続できていません',true);return;}
-  return guard(db.collection('tasks').add(newTask(title,dept)),'追加しました');
+  return guard(db.collection('tasks').add(newTask(title,dept,project)),'追加しました');
 }
 async function saveTask(id,data){
   if(!db)return false;
@@ -583,7 +600,7 @@ function subscribe(){
 function segHTML(id,opts,cur){return opts.map(([v,l])=>`<button type="button" data-seg="${id}" data-v="${v}" class="${v===cur?'on '+(v||'none'):''}">${l}</button>`).join('');}
 function openSheet(id){
   const t=id?tasks.find(x=>x.id===id):null; if(id&&!t)return;
-  editing={id:id||null,draft:t?{...t}:newTask('',tab==='all'?'marketing':tab)};
+  editing={id:id||null,draft:t?{...t}:newTask('',tab==='all'?'marketing':tab,arguments[1]||'')};
   delArmed=false;
   $('sh-title').textContent=id?'タスクを編集':'タスクを追加';
   fillSheet(); $('ov').hidden=false; document.body.style.overflow='hidden';
@@ -592,19 +609,19 @@ function openSheet(id){
 function fillSheet(){
   const d=editing.draft;
   $('e-title').value=d.title||''; $('e-dept').value=DEPT_BY[d.dept]&&d.dept!=='all'?d.dept:'general'; $('e-cat').value=d.category||'';
-  $('e-due').value=d.due||''; $('e-shoot').value=d.shootDate||''; $('e-owner').value=d.owner||''; $('e-next').value=d.next||''; $('e-memo').value=d.memo||''; $('e-links').value=d.links||''; renderSheetLinks();
+  $('e-due').value=d.due||''; $('e-shoot').value=d.shootDate||''; $('e-proj').value=d.project||''; $('e-owner').value=d.owner||''; $('e-next').value=d.next||''; $('e-memo').value=d.memo||''; $('e-links').value=d.links||''; renderSheetLinks();
   $('e-pri').innerHTML=segHTML('priority',[['','なし'],['S','S 今週'],['A','A 今月'],['B','B いつか']],d.priority||'');
   $('e-status').innerHTML=segHTML('status',[['todo','未着手'],['doing','進行中'],['waiting','待ち'],['done','完了']],d.status||'todo');
   $('e-meta').textContent=editing.id?`作成 ${fmtDT(d.createdAt)} ／ 更新 ${fmtDT(d.updatedAt)}${d.doneAt?` ／ 完了 ${fmtDT(d.doneAt)}`:''}`:'';
   $('e-del').hidden=!editing.id; $('e-toggle').hidden=!editing.id;
   $('e-toggle').textContent=d.status==='done'?'未完に戻す':'完了にする';
   $('e-del').textContent='削除'; $('e-del').classList.remove('arm');
-  const ro=canWrite===false; ['e-title','e-dept','e-cat','e-due','e-shoot','e-owner','e-next','e-memo','e-links','e-save','e-del','e-toggle'].forEach(i=>$(i).disabled=ro);
+  const ro=canWrite===false; ['e-title','e-dept','e-cat','e-due','e-shoot','e-proj','e-owner','e-next','e-memo','e-links','e-save','e-del','e-toggle'].forEach(i=>$(i).disabled=ro);
 }
 function readSheet(){
   const d=editing.draft;
   d.title=$('e-title').value.trim(); d.dept=$('e-dept').value; d.category=$('e-cat').value.trim();
-  d.due=$('e-due').value; d.shootDate=$('e-shoot').value; d.owner=$('e-owner').value.trim(); d.next=$('e-next').value.trim(); d.memo=$('e-memo').value; d.links=$('e-links').value.trim();
+  d.due=$('e-due').value; d.shootDate=$('e-shoot').value; d.project=$('e-proj').value.trim(); d.owner=$('e-owner').value.trim(); d.next=$('e-next').value.trim(); d.memo=$('e-memo').value; d.links=$('e-links').value.trim();
   return d;
 }
 function renderSheetLinks(){const ls=parseLinks($('e-links').value);$('e-linklist').innerHTML=ls.map(x=>`<a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">🔗 ${esc(x.label)}</a>`).join('');}
@@ -617,6 +634,7 @@ document.addEventListener('click',async e=>{
   const tileB=e.target.closest('[data-tile]'); if(tileB){fTile=fTile===tileB.dataset.tile?'':tileB.dataset.tile;render();return;}
   const tabB=e.target.closest('[data-tab]'); if(tabB){setTab(tabB.dataset.tab);return;}
   const vb=e.target.closest('[data-view]'); if(vb){setView(vb.dataset.view);return;}
+  const pa=e.target.closest('[data-padd]'); if(pa){openSheet(null,pa.dataset.padd);return;}
   const ck=e.target.closest('[data-ck]'); if(ck){ck.disabled=true;await toggleDone(ck.dataset.ck);return;}
   if(e.target.closest('a'))return;
   const op=e.target.closest('[data-open]'); if(op){openSheet(op.dataset.open);return;}
@@ -627,7 +645,8 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&editing)closeSheet(
 $('quick').addEventListener('submit',async e=>{
   e.preventDefault(); const title=$('q-title').value.trim(); if(!title)return;
   const dept=$('q-dept').value; $('q-add').disabled=true;
-  const ok=await addTask(title,dept); if(ok)$('q-title').value='';
+  const proj=view==='project'?$('q-proj').value.trim():''; if(view==='project'&&!proj){toast('プロジェクト名を入れてください',true);$('q-proj').focus();$('q-add').disabled=false;return;}
+  const ok=await addTask(title,dept,proj); if(ok)$('q-title').value='';
   $('q-add').disabled=canWrite===false; $('q-title').focus();
 });
 $('f-status').addEventListener('change',e=>{fStatus=e.target.value;render();});
