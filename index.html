@@ -179,6 +179,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
 :root[data-theme="dark"] .boardx .grp{background:rgba(22,26,33,.7)}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .boardx .grp{background:rgba(22,26,33,.7)}}
 .boardx .grp-h{position:sticky;top:0}
+.boardx .grp.proj{border:1.5px solid color-mix(in srgb,var(--accent) 45%,var(--line));background:color-mix(in srgb,var(--accent-soft) 70%,transparent)}
 .boardx .grp.crit{border-color:color-mix(in srgb,var(--crit) 45%,var(--line))}
 .boardx .row{grid-template-columns:24px minmax(0,1fr)!important}
 .boardx .row .rc{display:none!important}
@@ -505,17 +506,22 @@ function render(){
     const anyFilter=fStatus||fOwner||fTile;
     html=`<div class="empty"><b>${anyFilter?'この条件のタスクはありません':'未完のタスクはありません'}</b>${anyFilter?'絞り込みを解除するか、別の部門を見てください。':'上の入力欄にタイトルを入れて「追加」すると、ここに並びます。'}</div>`;
   }else{
-    if(view==='project'){
-      // ★2026-12-06 木下「プロジェクトごとにタスクの箱を作れるといい」：プロジェクト＝1列。見出しに完了数/全体
+    // ★2026-12-06 木下「プロジェクトごとにタスクの箱を作れるといい」：プロジェクト＝1列。見出しに完了数/全体
+    const projCols=()=>{let s='';
       const names=[...new Set(open.map(t=>t.project).filter(Boolean))];
       const firstDue=n=>open.filter(t=>t.project===n).map(t=>t.due||'9999').sort()[0];
       names.sort((a,b)=>firstDue(a)<firstDue(b)?-1:firstDue(a)>firstDue(b)?1:a.localeCompare(b,'ja'));
       names.forEach(n=>{const g=open.filter(t=>t.project===n);const all=tasks.filter(t=>t.project===n);const dn=all.length-all.filter(isOpen).length;
-        html+=groupHTML(`📁 ${esc(n)}<span class="n">完了 ${dn}/${all.length}</span><button type="button" class="padd" data-padd="${esc(n)}">＋</button>`,g,{groupBy:'project'});});
-      if(!names.length)html=`<div class="empty"><b>プロジェクトはまだありません</b>上の「プロジェクト名」と「タスク」を入れて追加すると、プロジェクトの箱ができます。タスクを開いて「プロジェクト」欄に名前を入れても入れられます。</div>`;
+        s+=groupHTML(`📁 ${esc(n)}<span class="n">完了 ${dn}/${all.length}</span><button type="button" class="padd" data-padd="${esc(n)}">＋</button>`,g,{groupBy:'project'},'proj');});
+      return s;};
+    if(view==='project'){
+      html=projCols();
+      if(!html)html=`<div class="empty"><b>プロジェクトはまだありません</b>上の「プロジェクト名」と「タスク」を入れて追加すると、プロジェクトの箱ができます。タスクを開いて「プロジェクト」欄に名前を入れても入れられます。</div>`;
     }else if(view==='dept'){
+      // 部門別でもプロジェクトの箱を一番左に（12/6木下）。箱に入ったタスクは部門の列には重ねて出さない
+      html+=projCols();
       // 部門＝1列。期限切れは各部門の列の一番上に（cmp で先頭に来る・赤字）
-      DEPTS.slice(1).forEach(d=>{const g=open.filter(t=>deptOf(t)===d.id);if(!g.length)return;
+      DEPTS.slice(1).forEach(d=>{const g=open.filter(t=>deptOf(t)===d.id&&!t.project);if(!g.length)return;
         html+=groupHTML(d.long||d.label,g,{groupBy:'dept'},'','dp-'+d.id);});
     }else{
       const over=open.filter(isOverdue), rest=open.filter(t=>!isOverdue(t));
