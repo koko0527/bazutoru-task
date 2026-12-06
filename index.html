@@ -511,8 +511,7 @@ function render(){
 }
 
 
-// ---- hero：今週（月曜〜）の完了数と、S（今週必達）の進み具合。標語は日替わり
-const MOTTOS=['月商4,000万へ、今日の1本を前に進める。','止まっているタスクを1つ動かせば、チームが1つ速くなる。','完璧より先に出す。出してから磨く。','月商4,000万は、今日の積み上げの先にある。','期限切れゼロの1日をつくる。','S を片付けた日は、強い。','待ちのタスクは、今日こちらから声をかける。','小さく出して、数字で決める。'];
+// ---- hero：目標月商（固定）と、今週（月曜〜）の完了数・S（今週必達）の進み具合
 function weekStart(){const d=new Date();const w=(d.getDay()+6)%7;d.setDate(d.getDate()-w);d.setHours(0,0,0,0);return d.getTime();}
 function renderHero(){
   const ws=weekStart();
@@ -521,7 +520,7 @@ function renderHero(){
   const pct=sDone+sOpen?Math.round(sDone/(sDone+sOpen)*100):0;
   $('wdone').textContent=doneW.length; $('wbar').style.width=pct+'%';
   $('wtxt').textContent=sOpen?`S 今週 ${sDone}/${sDone+sOpen}（${pct}%）`:(sDone?'S 全部片付いた！':'');
-  const d=new Date(); $('motto').textContent=MOTTOS[(d.getFullYear()*372+d.getMonth()*31+d.getDate())%MOTTOS.length];
+  $('motto').textContent='目標月商：4,000万円';
 }
 
 // ---- toast
