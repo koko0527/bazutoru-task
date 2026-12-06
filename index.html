@@ -194,6 +194,13 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
 .zoomui button{border:0;background:none;border-radius:999px;min-width:28px;height:28px;padding:0 8px;color:var(--fg-2)}
 .zoomui button:hover{background:var(--surface-2);color:var(--fg)}
 .zoomui .pct{font-variant-numeric:tabular-nums;min-width:48px}
+.sidetg{display:none}
+@media (min-width:960px){
+  .sidetg{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#fff;border-radius:8px;font-size:15px;line-height:1;padding:0;margin-right:2px;position:relative;z-index:2}
+  .sidetg:hover{background:rgba(255,255,255,.18)}
+  body.side-closed .app{grid-template-columns:minmax(0,1fr)}
+  body.side-closed .side{display:none}
+}
 /* CR table */
 .crwrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
 .crtbl{width:100%;border-collapse:collapse;font-size:13px;min-width:640px}
@@ -267,7 +274,7 @@ details.done .row .title{text-decoration:line-through;text-decoration-color:var(
 
   <main>
     <div class="hero">
-      <div class="top"><h1>バズトル タスク</h1><span class="today" id="today"></span><span class="sp"></span><span class="sync" id="sync"></span></div>
+      <div class="top"><button type="button" class="sidetg" id="sidetg" title="サイドバーを閉じる／開く" aria-label="サイドバーを閉じる／開く">☰</button><h1>バズトル タスク</h1><span class="today" id="today"></span><span class="sp"></span><span class="sync" id="sync"></span></div>
       <div class="motto" id="motto"></div>
       <div class="prog"><span>今週の完了 <b id="wdone">0</b> 件</span><div class="bar2" aria-hidden="true"><i id="wbar" style="width:0"></i></div><span id="wtxt"></span></div>
     </div>
@@ -694,6 +701,11 @@ let gz=1; document.addEventListener('gesturestart',e=>{e.preventDefault();gz=zoo
 document.addEventListener('keydown',e=>{if(!(e.metaKey||e.ctrlKey))return; if(e.key==='='||e.key==='+'){e.preventDefault();applyZoom(zoom+0.1);} else if(e.key==='-'){e.preventDefault();applyZoom(zoom-0.1);} else if(e.key==='0'){e.preventDefault();applyZoom(1);}});
 $('z-in').addEventListener('click',()=>applyZoom(zoom+0.1)); $('z-out').addEventListener('click',()=>applyZoom(zoom-0.1)); $('z-reset').addEventListener('click',()=>applyZoom(1));
 applyZoom(zoom,true);
+
+// ---- サイドバーの開閉（12/6木下）。状態は localStorage bt_side
+function setSide(closed){document.body.classList.toggle('side-closed',closed);try{localStorage.setItem('bt_side',closed?'0':'1');}catch(e){}}
+try{if(localStorage.getItem('bt_side')==='0')document.body.classList.add('side-closed');}catch(e){}
+$('sidetg').addEventListener('click',()=>setSide(!document.body.classList.contains('side-closed')));
 
 // ---- boot
 function initSelects(){
